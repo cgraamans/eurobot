@@ -78,59 +78,72 @@ module.exports = {
 				return;
 
 			}
-				
-			//
-			// Reply Redirect
-			//
-			if(message.mentions.channels.size > 0 && message.member.roles.cache.some(role => ['Registered'].includes(role.name)) && !message.author.bot) {
-
-				let baseMsg = message;
-				if(message.type === MessageType.Reply) baseMsg = await message.fetchReference();
-				if(!baseMsg || baseMsg.author.bot) return;
-
-				if(baseMsg.content.includes("https://")) {
-
-					const channelMentionSend = `By ${baseMsg.author.toString()} in ${message.channel.toString()}\n${baseMsg.content}`;
-
-					message.mentions.channels.each(async channelMentioned=>{
-
-						await channelMentioned.fetch();
-						if(channelMentioned.type === ChannelType.GuildText) await channelMentioned.send(channelMentionSend);
-
-					});
-
-					return;
-
-				}
-
-			}
 
 			// 
 			// Message Content HTTPS Replace
 			//
-			const cleaned = messageContentHTTPSReplace(message);
-			if(cleaned) {
+			if (message.member.roles.cache.some(role => ['Registered'].includes(role.name)) && !message.author.bot) {
+				const cleaned = messageContentHTTPSReplace(message);
+				if(cleaned) {
 
-				const payload = {
-					content:`By ${message.author.toString()} in ${message.channel.toString()}\n${cleaned}`,
-					flags:[4096]
-				};
-				
-				if(message.type === MessageType.Reply) {
+					const payload = {
+						content:`By ${message.author.toString()} in ${message.channel.toString()}\n${cleaned}`,
+						flags:[4096]
+					};
+					
+					if(message.type === MessageType.Reply) {
 
-					const parentMsg = await message.fetchReference();
-					await parentMsg.reply(payload);
+						const parentMsg = await message.fetchReference();
+						await parentMsg.reply(payload);
 
+					} else {
+
+						if(message.mentions.channels.size > 0) {
+
+							message.mentions.channels.each(async channelMentioned=>{
+
+								await channelMentioned.fetch();
+								if(channelMentioned.type === ChannelType.GuildText) await channelMentioned.send(payload);
+
+							});
+
+						}
+
+						await (message.channel as TextChannel).send(payload);
+
+					}
+
+					await message.delete();
+		
+					return;
+			
 				} else {
 
-					await (message.channel as TextChannel).send(payload);
+					if(message.mentions.channels.size > 0) {
+
+						let baseMsg = message;
+						if(message.type === MessageType.Reply) baseMsg = await message.fetchReference();
+						if(!baseMsg.content.includes("https://")) return;
+
+
+						let payload = `By ${baseMsg.author.toString()} in ${message.channel.toString()}\n${baseMsg.content}`;
+						if(discord.Client.user && baseMsg.author.id === discord.Client.user.id) {
+							payload = baseMsg.content;
+						}
+
+						message.mentions.channels.each(async channelMentioned=>{
+
+							await channelMentioned.fetch();
+							if(channelMentioned.type === ChannelType.GuildText) await channelMentioned.send(payload);
+
+						});
+
+						return;
+
+					}
 
 				}
 
-				await message.delete();
-	
-				return;
-			
 			}
 				
 
@@ -204,39 +217,10 @@ module.exports = {
 				}
 
 			}
-			// 	const model = new DiscordModel();
 
-
-			// 	// TODO
-			// 	// if(["are you", "is"])
-
-			// 	if(Math.random() < 0.45) {
-
-			// 		// respond
-			// 		const comment = await model.comment(message,{emoji:emoji})
-
-			// 		// reply type
-			// 		if(!message.channel) {
-			// 			await message.reply(comment);
-			// 			return;
-			// 		}
-
-			// 		if(Math.random() < 0.66) {
-			// 			await message.reply(comment);
-			// 		} else {
-			// 			await (message.channel as TextChannel).send(comment);
-			// 		}
-
-			// 	} else {
-
-			// 		// react with emoji
-			// 		await message.react(emoji);
-
-			// 	}
-
-			// 	return;
-				
-			// }
+			//
+			// DEFUNCT EUROBOT BRAIN RESPONSES
+			//
 
 			// // EU flag React [loveEU]
 			// if(message.content.toLowerCase().includes("🇪🇺")) {
