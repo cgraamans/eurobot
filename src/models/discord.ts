@@ -28,6 +28,58 @@ export const postEmbedToDiscord = async (channelType:string,embed:EmbedBuilder) 
 
 }
 
+export const messageContentHTTPSReplace = (message:Message):string|undefined => {
+
+    let cleaned:string|undefined;
+
+    if(message.content.startsWith("!")) {
+        return;
+    }
+
+    // Twitter/X Replace
+    if(message.content.match(/https:\/\/(www\.)?((twitter)|(x))(\.com)\/\w*\/status\/[0-9]*/gm)) {
+
+        cleaned = message.content.replace(/(twitter|x)(\.com)/gm,"fxtwitter.com");
+    
+    }
+
+    // Instagram Replace
+    if(message.content.includes('https://instagram.com') || message.content.includes('https://www.instagram.com')) {
+        
+        cleaned = message.content.replace(/(instagram\.com)/gm,"kkinstagram.com");
+
+    }
+
+    // Threads Replace
+    if(message.content.includes('https://threads.com') || message.content.includes('https://www.threads.com')) {
+            
+        cleaned = message.content.replace(/(threads\.com)/gm,"fzthreads.com");
+
+    }
+
+    // Spotify Replace
+    if(message.content.includes('https://open.spotify.com/')) {
+
+        cleaned = message.content.replace(/(open\.spotify)/gm,"player.spotify");
+
+    }
+
+    // Reddit Replace
+    if(message.content.includes('https://reddit.com') || message.content.includes('https://www.reddit.com')) {
+        
+        const match = message.content.match(/\/(?:s|comments)\/([a-z0-9]+)/i);
+
+        if (match && match.length > 0) {
+    
+            cleaned = message.content.replace(/(reddit\.com)/gm,"vxreddit.com");
+
+        }
+    }
+
+    return cleaned;
+
+}
+
 //     // push embed title/url combos to discord
 //     public async pushTextToDiscord(name:string,text:string) {
 

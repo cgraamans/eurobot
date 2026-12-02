@@ -189,24 +189,3 @@ export const toStringCalendar = (items:any[],span:T.CalendarSpan) => {
     return calendar;
 
 }
-//     public  toStringCalendar(items:any[],span:Eurobot.Calendar.Span):string {
-
-
-
-//     } // toStringCalendar
-
-//     // Get Calendar log for ID from table 
-//     // getCalendarLogID
-//     public async getLogID(id:string) {
-
-//         const ids:any[] = await db.q(`SELECT * FROM calendar_log WHERE id = ?`,[id]);
-//         if(ids && ids.length > 0) return ids[0];
-//         return;
-
-//     } // getCalendarLogID
-
-//     public async postLogID(eventID:string) {
-//         return await db.q(`INSERT INTO calendar_log SET ?`,[{id:eventID}]);
-//     }
-
-// }

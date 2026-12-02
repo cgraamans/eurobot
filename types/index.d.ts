@@ -1,5 +1,7 @@
 import { Submission } from 'snoowrap';
 import { GuildEmoji, Role, User } from 'discord.js';
+import {ComAtprotoRepoUploadBlob,BlobRef}from "@atproto/api"
+
 import mastodon from 'src/services/mastodon';
 
 declare module '*';
@@ -65,22 +67,34 @@ export interface TreatyObj {
 
 }
 
+export interface BlueskyEmbedObj {
+
+    embed: {
+        $type:string
+        images?:BlueskyEmbedImage[]
+        external?:{
+            uri:string,
+            title:string,
+            description:string,
+            thumb?:BlobRef
+        }
+    }
+
+}
+
+export interface BlueskyEmbedImage {
+    alt:string,
+    image:BlobRef
+}
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
+/**
+ * 
+ *  OLD REFERENCES
+ *  TO BE DELETED
+ *  
+ */
 
 export namespace Eurobot {
 

@@ -5,7 +5,9 @@ import {Message,EmbedBuilder, TextChannel, MessageType, ChannelType} from "disco
 import discord from "../services/discord.js";
 import db from "../services/db.js";
 
+import { messageContentHTTPSReplace } from "../models/discord.js";
 import { getTreaties } from "../models/https.js";
+import BlueSky from "../services/bsky.js";
 
 module.exports = {
 
@@ -29,23 +31,34 @@ module.exports = {
 			// Channel processing
 			//
 			// Check channel list and act on message in channel if in list.
-			const isChan: T.ChannelConfig | undefined = discord.ChannelConfig.find((o:T.ChannelConfig)=>o.channel === message.channel.id);
-			if(isChan) {
-				if(isChan.type === "ignore") return;
-				if(isChan.type === "broadcast") {
+			const isActionChan: T.ChannelConfig | undefined = discord.ChannelConfig.find((o:T.ChannelConfig)=>o.channel === message.channel.id);
+			if(isActionChan) {
+
+				if(isActionChan.type === "ignore") return;
+				if(isActionChan.type === "broadcast") {
 
 					if (message.content.includes("https://")) {
 
-						const isDuplicate = await db.query("SELECT * FROM discord_broadcast_log WHERE text = ?",[message.content])
-					
-						console.log(message.content, isDuplicate);
-						if(isDuplicate.length > 0) return;
+						const attachmentList:string[] = []; 
 
+						if(message.attachments) {
 
+							for(const file of message.attachments.values()) {
+
+								attachmentList.push(file.url);
+							
+							}
+
+						}
+
+						BlueSky.send(message.content,attachmentList)
 
 					}
 
+					return;
+
 				}
+
 			}
 
 			// Introduction Channel
@@ -62,99 +75,66 @@ module.exports = {
 
 				}
 
+				return;
+
 			}
 				
 			//
 			// Reply Redirect
 			//
-			// IF reply and IF https in parent and IF mentioned channel and IF mentioned channel is forum -> copy to forum
-			if(message.type === MessageType.Reply) {
+			if(message.mentions.channels.size > 0 && message.member.roles.cache.some(role => ['Registered'].includes(role.name)) && !message.author.bot) {
 
-				if(message.mentions.channels.size > 0) {
+				let baseMsg = message;
+				if(message.type === MessageType.Reply) baseMsg = await message.fetchReference();
+				if(!baseMsg || baseMsg.author.bot) return;
 
-					const parentMsg = await message.fetchReference();
-					if(!parentMsg.content.includes("https://")) return;
+				if(baseMsg.content.includes("https://")) {
 
-					const hasRole = message.member.roles.cache.some(role => ['Registered'].includes(role.name));
-					if(!hasRole) return;
-
-					if(message.author.bot) return; // ignore if user is a bot
+					const channelMentionSend = `By ${baseMsg.author.toString()} in ${message.channel.toString()}\n${baseMsg.content}`;
 
 					message.mentions.channels.each(async channelMentioned=>{
-	
-						await channelMentioned.fetch();
-						if(channelMentioned.type !== ChannelType.GuildText) return;
-	
-						let channelMentionSend = parentMsg.content;
-						if(!parentMsg.author.bot) {
-							channelMentionSend = `By ${parentMsg.author.toString()} in ${message.channel.toString()}\n${parentMsg.content}`;
-						}
 
-						await channelMentioned.send(channelMentionSend);
-	
-						return;
+						await channelMentioned.fetch();
+						if(channelMentioned.type === ChannelType.GuildText) await channelMentioned.send(channelMentionSend);
 
 					});
-	
+
 					return;
-	
+
 				}
 
 			}
 
+			// 
+			// Message Content HTTPS Replace
+			//
+			const cleaned = messageContentHTTPSReplace(message);
+			if(cleaned) {
 
-
-			// const result = discord.ChannelConfig.find((config: { channel: string }) => config.channel === message.channel.id);
-
-
-
-			// .includes(message.channel.id);
-			// // get channel data from config
-			// const DiscordChannelData = await db.getConnectionQuery("SELECT * FROM channels WHERE channel_id = ?",[message.channel.id]);
-
-
-			// //
-			// // Ignore Channels
-			// //
-			// const ignoreChannel = discord.Config.Channels.filter(channel=>channel.category === "Ignore" && channel.channel_id === message.channel.id)
-			// if(ignoreChannel.length > 0) return;
-
-			// //
-			// // Ignore everyones and heres
-			// // 
-			// if(message.mentions.everyone) return;
-
-			// //
-			// // Tweet Channels
-			// //
-			// const tweetChannels = discord.Config.Channels.filter(channel=>channel.category === "Twitter" && channel.channel_id === message.channel.id);
-			// if(tweetChannels.length > 0) {
+				const payload = {
+					content:`By ${message.author.toString()} in ${message.channel.toString()}\n${cleaned}`,
+					flags:[4096]
+				};
 				
-			// 	if (message.content.includes("https://")) {
+				if(message.type === MessageType.Reply) {
 
-			// 		await db.q("INSERT INTO log_articles SET ?",[{
-			// 			user_id:message.author.id,
-			// 			text:message.content
-			// 		}]);
+					const parentMsg = await message.fetchReference();
+					await parentMsg.reply(payload);
 
-			// 		const hasRole = message.member?.roles.cache.some(role => ['Admin','Moderator','Trusted','Eurobot','Sponsor','Booster'].includes(role.name)) ?? false;
-			// 		if(!hasRole) return;
+				} else {
 
-			// 		const ModelArticle = new ArticleModel();
-			// 		const post = await ModelArticle.post(message)
-			// 			.catch(e=>{console.log(e)});
+					await (message.channel as TextChannel).send(payload);
 
-			// 	} else {
+				}
 
-			// 		console.log(`DELETE [${message.content} by ${message.author}]`);
-			// 		if(message.deletable) await message.delete();
+				await message.delete();
+	
+				return;
+			
+			}
+				
 
-			// 	}
-
-			// 	return;
-
-			// }
-
+			//
 
 			//
 			// TEU, TFEU LOOKUP

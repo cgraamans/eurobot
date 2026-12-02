@@ -8,7 +8,7 @@ import reddit from "./src/services/reddit.js";
 import google from "./src/services/google.js";
 
 import { textToUnixTimeRange, toStringCalendar } from "./src/models/google.js"
-import { publishRedditToDiscord, fetchRedditVideo } from "./src/models/reddit.js";
+import { newsRedditToDiscordBroadcast, fetchRedditVideo } from "./src/models/reddit.js";
 import { postEmbedToDiscord } from "./src/models/discord.js"
 import * as T from "./types/index.d.js";
 
@@ -154,42 +154,53 @@ try {
 
     }));
 
-//     // News JOB
-//     jobs.push(schedule.scheduleJob(`0 */4 * * *`, async function(){
+    // News JOB
+    jobs.push(schedule.scheduleJob(`0 */4 * * *`, async function(){
         
-//         let newsObj:Eurobot.News.Obj = {keyword:"eunews"};
+        const subreddits = await db.query(`SELECT * FROM reddit_feeds WHERE active = 1`);
+        if(!subreddits || subreddits.length < 1) return;
 
-//         const subreddits = ['eunews','europeanarmy','europeanfederalists','europeanculture','europeanunion','euspace','eutech'];
-//         newsObj.keyword = subreddits[Math.floor(Math.random()*subreddits.length)];
-        
-//         console.log(`> JOB:News (${newsObj.keyword})`);
+        const subreddit = subreddits[Math.floor(Math.random()*subreddits.length)];
 
-//         // get news
-//         const newsModel = new NewsModel(3);
-// 		const keywordObjRow = await newsModel.getKeywordObjRow(newsObj.keyword);
-//         if(!keywordObjRow) return;
-        
-//         newsObj.row = keywordObjRow;
+        const items: Listing<T.SubmissionObj>|void = await reddit.client.getHot(subreddit.name, { limit: 30 }).catch(e=>console.log(e));
+        if(!items || items.length < 1) return;
 
-// 		// get news
-// 		newsObj = await newsModel.get(newsObj,"new");
-//         if(!newsObj) return;
+        let listItems = items.filter(item => {
+            if(!item.title || !item.url) return false;
+            if(item.thumbnail === "self" || item.thumbnail === "nsfw" || item.thumbnail === "default") return false;
+            if(item.is_self || item.is_video) return false;
+            if(item.url.startsWith("https://v.redd.it")) return false;
+            if(item.stickied) return false;
+            return true;
+        });
 
-// 		if((newsObj.subreddit && newsObj.subreddit.length > 0) || (newsObj.twitter && newsObj.twitter.length > 0)) {    
+        if(listItems.length < 1) return;
 
-//             const embed = newsModel.toRich(newsObj);
-//             if(!embed) return;
-//             if(!newsObj.row) return;
-            
-//             embed.setFooter({text:`/r/${newsObj.row.name} - use /news for more news :)`});
+        listItems = listItems.slice(0, 4);
 
-//             await discordModel.pushEmbedToDiscord("Job-News",embed);
-    
-//         }
+        let thumbnail: string | undefined = undefined;
+        let text = ``;
+        listItems.forEach((submission)=>{
 
-//         return;
+            if(!thumbnail && submission.thumbnail && submission.thumbnail !== "self" && submission.thumbnail !== "nsfw" && submission.thumbnail !== "default") thumbnail = submission.thumbnail;
 
-//     }));
+            text += `🔹${submission.title}\n<${submission.url}>\n\n`;
+
+        });
+
+        const embed = new EmbedBuilder()
+			.setTitle(`🇪🇺 Eurobot News`)
+			.setDescription(text)
+			.setColor(0xFFCC00)
+            .setFooter({text:`/r/${subreddit.name} - use /news for more news :)`});
+
+        if(thumbnail) embed.setThumbnail(thumbnail);
+
+        await postEmbedToDiscord("news",embed);
+
+        return;
+
+    }));
 
     // JOB:Reddit -> #News
     jobs.push(schedule.scheduleJob(`*/2 * * * *`, async function(){
@@ -198,22 +209,31 @@ try {
         if(!subreddits || subreddits.length < 1) return;
 
         const subreddit = subreddits[Math.floor(Math.random()*subreddits.length)];
-        console.log(`> JOB:Reddit (${subreddit.name}) -> #News`);
+        console.log(`> JOB:Reddit (${subreddit.name}) -> #News (Broadcast)`);
 
-        const newList: Listing<T.SubmissionObj>|void = await reddit.client.getNew(subreddit.name, { limit: 30 }).catch(e=>console.log(e));
+        const items: Listing<T.SubmissionObj>|void = await reddit.client.getNew(subreddit.name, { limit: 30 }).catch(e=>console.log(e));
+        if(!items || items.length < 1) return;
 
-        if(!newList || newList.length < 1) return;
-
-        for (const item of newList) {
+        for (const item of items) {
 
             if(!item.title || !item.url) continue;
             if(item.thumbnail === "self" || item.thumbnail === "nsfw" || item.thumbnail === "default") continue;
             if(item.is_self || item.is_video) continue;
             if(item.url.startsWith("https://v.redd.it")) {
 
-                const video = fetchRedditVideo(item);
-                console.log(video);
+
+                console.log(`/**
+                    *
+                    * DEBUG
+                    * 
+                    */
+                   item.media`,item.media);
+
                 continue;
+
+                // const video = fetchRedditVideo(item);
+                // console.log(video);
+                // continue;
 
             }
 
@@ -223,7 +243,7 @@ try {
             const hasWhitelist = await db.query(`SELECT name from reddit_whitelist WHERE name = ?`,[item.author.name]);
             if(!hasWhitelist || hasWhitelist.length < 1) continue;
 
-            const post = await publishRedditToDiscord(item,subreddit.name,"reddit_news").catch(e=>{console.error(e)});
+            const post = await newsRedditToDiscordBroadcast(item,subreddit.name,"broadcast").catch(e=>{console.error(e)});
 
             if(post) {
                 await db.query(`INSERT INTO discord_reddit_log (id,url) VALUES (?,?)`,[item.id,item.url]);
