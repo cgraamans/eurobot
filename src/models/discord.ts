@@ -83,7 +83,7 @@ export const messageContentHTTPSReplace = (message:Message):string|undefined => 
 export const duplicateDiscordLinkCheck = async (link:string):Promise<boolean> => {
 
     try {
-        const result = await db.query("SELECT * FROM discord_log_links WHERE link = ?", [link]);
+        const result = await db.query("SELECT * FROM discord_log_links WHERE url = ?", [link]);
         if(result.rowCount > 0) {
             return true;
         }

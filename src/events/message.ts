@@ -100,7 +100,7 @@ module.exports = {
 
 								await duplicateDiscordLinkCheckInsert(message.id, link);
 								await (message.guild.channels.cache.find((c) => c.id === "1580264165711544443") as TextChannel).send({
-									content:`By ${message.author.toString()} in ${message.channel.toString()}\n${link}`,
+									content:`By ${message.author.displayName} in ${message.channel.toString()}\n${link}`,
 									flags:[4096]
 								});
 
@@ -115,7 +115,7 @@ module.exports = {
 					}
 
 					const payload = {
-						content:`By ${message.author.toString()} in ${message.channel.toString()}\n${cleaned}`,
+						content:`By ${message.author.displayName} in ${message.channel.toString()}\n${cleaned}`,
 						flags:[4096]
 					};
 					
@@ -171,7 +171,7 @@ module.exports = {
 
 									await duplicateDiscordLinkCheckInsert(message.id, link);
 									await (message.guild.channels.cache.find((c) => c.id === "1580264165711544443") as TextChannel).send({
-										content:`By ${baseMsg.author.toString()} in ${message.channel.toString()}\n${link}`,
+										content:`By ${baseMsg.author.displayName} in ${message.channel.toString()}\n${link}`,
 										flags:[4096]
 									});
 
@@ -187,7 +187,7 @@ module.exports = {
 
 						if( message.mentions.channels.size > 0) {
 
-							let payload = `By ${baseMsg.author.toString()} in ${message.channel.toString()}\n${baseMsg.content}`;
+							let payload = `By ${baseMsg.author.displayName} in ${message.channel.toString()}\n${baseMsg.content}`;
 
 							if(discord.Client.user && baseMsg.author.id === discord.Client.user.id) {
 								payload = baseMsg.content;
