@@ -219,25 +219,25 @@ try {
             if(!item.title || !item.url) continue;
             if(item.thumbnail === "self" || item.thumbnail === "nsfw" || item.thumbnail === "default") continue;
             if(item.is_self || item.is_video) continue;
-            if(item.url.startsWith("https://v.redd.it")) {
+            // if(item.url.startsWith("https://v.redd.it")) {
 
 
-                console.log(`/**
-                    *
-                    * DEBUG
-                    * 
-                    */
-                   item.media`,item.media);
+            //     console.log(`/**
+            //         *
+            //         * DEBUG
+            //         * 
+            //         */
+            //        item.media`,item.media);
 
-                continue;
+            //     continue;
 
-                // const video = fetchRedditVideo(item);
-                // console.log(video);
-                // continue;
+            //     // const video = fetchRedditVideo(item);
+            //     // console.log(video);
+            //     // continue;
 
-            }
+            // }
 
-            const hasDoubles = await db.query(`SELECT * FROM discord_reddit_log WHERE id = ? OR url = ?`,[item.id,item.url]);
+            const hasDoubles = await db.query(`SELECT * FROM discord_log_reddit WHERE item_id = ? OR url = ?`,[item.id,item.url]);
             if(hasDoubles && hasDoubles.length > 0) continue;
 
             const hasWhitelist = await db.query(`SELECT name from reddit_whitelist WHERE name = ?`,[item.author.name]);
@@ -246,7 +246,7 @@ try {
             const post = await newsRedditToDiscordBroadcast(item,subreddit.name,"broadcast").catch(e=>{console.error(e)});
 
             if(post) {
-                await db.query(`INSERT INTO discord_reddit_log (id,url) VALUES (?,?)`,[item.id,item.url]);
+                await db.query(`INSERT INTO discord_log_reddit (item_id,url) VALUES (?,?)`,[item.id,item.url]);
             }
 
         }

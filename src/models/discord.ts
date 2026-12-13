@@ -1,6 +1,6 @@
 import {Message, EmbedBuilder, TextChannel} from "discord.js";
 import discord from "../services/discord.js";
-
+import db from "../services/db.js";
 
 // push embed job outputs to discord
 export const postEmbedToDiscord = async (channelType:string,embed:EmbedBuilder) => {
@@ -79,6 +79,37 @@ export const messageContentHTTPSReplace = (message:Message):string|undefined => 
     return cleaned;
 
 }
+
+export const duplicateDiscordLinkCheck = async (link:string):Promise<boolean> => {
+
+    try {
+        const result = await db.query("SELECT * FROM discord_log_links WHERE link = ?", [link]);
+        if(result.rowCount > 0) {
+            return true;
+        }
+        return false;
+    
+    } catch (error) {
+    
+        console.error("Error checking for duplicate Discord link:", error);
+        return false;
+    
+    }
+
+}
+
+export const duplicateDiscordLinkCheckInsert = async (message_id:string, link:string):Promise<boolean> => {
+
+    try {
+        await db.query("INSERT INTO discord_log_links (message_id, url) VALUES (?, ?)", [message_id, link]);
+        return true;
+    } catch (error) {
+        console.error("Error inserting Discord link:", error);
+        return false;
+    }
+
+}
+
 
 //     // push embed title/url combos to discord
 //     public async pushTextToDiscord(name:string,text:string) {

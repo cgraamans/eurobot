@@ -5,7 +5,7 @@ import {Message,EmbedBuilder, TextChannel, MessageType, ChannelType} from "disco
 import discord from "../services/discord.js";
 import db from "../services/db.js";
 
-import { messageContentHTTPSReplace } from "../models/discord.js";
+import { messageContentHTTPSReplace, duplicateDiscordLinkCheck, duplicateDiscordLinkCheckInsert } from "../models/discord.js";
 import { getTreaties } from "../models/https.js";
 import BlueSky from "../services/bsky.js";
 
@@ -82,9 +82,37 @@ module.exports = {
 			// 
 			// Message Content HTTPS Replace
 			//
-			if (message.member.roles.cache.some(role => ['Registered'].includes(role.name)) && !message.author.bot) {
+			if (message.member.roles.cache.some(role => ['Registered'].includes(role.name)) && !message.member.user.bot) {
 				const cleaned = messageContentHTTPSReplace(message);
+				let duplicateCheck = false;
 				if(cleaned) {
+
+					// If message contains links, send them to the link-archive channel
+					const links = (cleaned.match(/https?:\/\/[^\s<>"']+/gi) || [])
+						.map(url => url.replace(/[.,!;:)]+$/, ""));
+
+					if(links.length > 0) {
+
+						for(const link of links) {
+
+							const isDuplicate = await duplicateDiscordLinkCheck(link);
+							if(!isDuplicate) {
+
+								await duplicateDiscordLinkCheckInsert(message.id, link);
+								await (message.guild.channels.cache.find((c) => c.id === "1580264165711544443") as TextChannel).send({
+									content:`By ${message.author.toString()} in ${message.channel.toString()}\n${link}`,
+									flags:[4096]
+								});
+
+							} else {
+
+								duplicateCheck = true;
+
+							}
+
+						}
+
+					}
 
 					const payload = {
 						content:`By ${message.author.toString()} in ${message.channel.toString()}\n${cleaned}`,
@@ -94,7 +122,11 @@ module.exports = {
 					if(message.type === MessageType.Reply) {
 
 						const parentMsg = await message.fetchReference();
-						await parentMsg.reply(payload);
+						const sentMessage = await parentMsg.reply(payload);
+
+						if(duplicateCheck) {
+							sentMessage.react("♻️");
+						}
 
 					} else {
 
@@ -109,7 +141,10 @@ module.exports = {
 
 						}
 
-						await (message.channel as TextChannel).send(payload);
+						const sentMessage = await (message.channel as TextChannel).send(payload);
+						if(duplicateCheck) {
+							sentMessage.react("♻️");
+						}
 
 					}
 
@@ -119,35 +154,65 @@ module.exports = {
 			
 				} else {
 
-					if(message.mentions.channels.size > 0) {
+					let baseMsg = message;
+					if(message.type === MessageType.Reply) baseMsg = await message.fetchReference();
+					if(baseMsg.content.includes("https://")) {
 
-						let baseMsg = message;
-						if(message.type === MessageType.Reply) baseMsg = await message.fetchReference();
-						if(!baseMsg.content.includes("https://")) return;
+						// If message contains links, send them to the link-archive channel
+						const links = (message.content.match(/https?:\/\/[^\s<>"']+/gi) || [])
+							.map(url => url.replace(/[.,!;:)]+$/, ""));
 
+						if(links.length > 0) {
 
-						let payload = `By ${baseMsg.author.toString()} in ${message.channel.toString()}\n${baseMsg.content}`;
-						if(discord.Client.user && baseMsg.author.id === discord.Client.user.id) {
-							payload = baseMsg.content;
+							for(const link of links) {
+
+								const isDuplicate = await duplicateDiscordLinkCheck(link);
+								if(!isDuplicate) {
+
+									await duplicateDiscordLinkCheckInsert(message.id, link);
+									await (message.guild.channels.cache.find((c) => c.id === "1580264165711544443") as TextChannel).send({
+										content:`By ${baseMsg.author.toString()} in ${message.channel.toString()}\n${link}`,
+										flags:[4096]
+									});
+
+								} else {
+
+									duplicateCheck = true;
+
+								}
+
+							}
+
 						}
 
-						message.mentions.channels.each(async channelMentioned=>{
+						if( message.mentions.channels.size > 0) {
 
-							await channelMentioned.fetch();
-							if(channelMentioned.type === ChannelType.GuildText) await channelMentioned.send(payload);
+							let payload = `By ${baseMsg.author.toString()} in ${message.channel.toString()}\n${baseMsg.content}`;
 
-						});
+							if(discord.Client.user && baseMsg.author.id === discord.Client.user.id) {
+								payload = baseMsg.content;
+							}
 
-						return;
+							message.mentions.channels.each(async channelMentioned=>{
+
+								await channelMentioned.fetch();
+								if(channelMentioned.type === ChannelType.GuildText) await channelMentioned.send(payload);
+
+							});
+
+							return;
+
+						}
+
+						if(duplicateCheck) {
+							message.react("♻️");
+						}
 
 					}
 
 				}
 
 			}
-				
-
-			//
 
 			//
 			// TEU, TFEU LOOKUP
